@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Library | The Unwinded Mind</title>
-  <meta name="description" content="Explore guided imagery audio tracks and mindfulness videos by duration, theme, and format.">
-  <meta property="og:title" content="Session Library — The Unwinded Mind">
-  <meta property="og:description" content="Guided imagery audio and mindfulness video sessions for stress relief, focus, and rest.">
+  <meta name="description" content="Explore guided imagery videos, themed series, and mindfulness sessions by topic and duration.">
+  <meta property="og:title" content="Library | The Unwinded Mind">
+  <meta property="og:description" content="Guided imagery and mindfulness video sessions for stress relief, focus, and rest.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://theunwindedmind.com/library.html">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -46,22 +46,29 @@
       <div class="container reveal">
         <span class="eyebrow">The Practice Library</span>
         <h1>Guided Sessions</h1>
-        <p>Select a theme or switch between audio-only tracks and guided videos. Put on headphones, settle in, and let the pacing do the work.</p>
+        <p>Filter by theme or explore a multi-part series. Put on headphones, settle in, and dim the screen anytime for eyes-closed listening.</p>
       </div>
     </section>
 
     <section style="padding-top: 1rem;">
       <div class="container">
-        <div class="library-controls reveal">
+        <!-- Category Pills -->
+        <div id="library-controls" class="library-controls reveal">
           <div id="category-filters" class="filter-group" role="group" aria-label="Filter by category"></div>
-
-          <div class="format-toggle" role="group" aria-label="Filter by format">
-            <button type="button" class="format-btn active" data-format="all">All</button>
-            <button type="button" class="format-btn" data-format="audio">Audio</button>
-            <button type="button" class="format-btn" data-format="youtube">Video</button>
-          </div>
         </div>
 
+        <!-- Drilled-in Series Banner (shown when viewing a specific collection) -->
+        <div id="series-detail-banner" class="series-detail-banner" hidden></div>
+
+        <!-- Series & Collections Shelf (shown under "All" when collections exist) -->
+        <div id="series-section" class="series-section reveal" hidden>
+          <div class="series-shelf-head">
+            <span class="eyebrow" style="margin-bottom: 0;">Curated Collections</span>
+          </div>
+          <div id="series-grid" class="series-grid"></div>
+        </div>
+
+        <!-- Videos Grid -->
         <div id="library-grid" class="session-grid reveal"></div>
       </div>
     </section>
