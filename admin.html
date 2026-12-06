@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Studio Admin | The Unwinded Mind</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand" aria-label="Back to The Unwinded Mind">
+        <svg class="brand-mark" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round">
+          <path d="M18 18c0-2.8 2.4-4.8 5-4.4 3.4.5 5.4 4.2 4.4 7.8-1.2 4.5-6.2 7-10.8 5.6C10.8 25.2 7.8 18.8 9.8 12.6 11.8 6.5 18.5 3.6 25 5.8c2.2.7 4.2 2 5.7 3.6"/>
+        </svg>
+        <span class="brand-name">The Unwinded Mind <span class="admin-badge">Studio</span></span>
+      </a>
+
+      <div class="admin-header-actions">
+        <a href="library.html" target="_blank" class="text-link">View Live Library &nearr;</a>
+        <button type="button" id="logout-btn" class="btn btn-secondary btn-sm" hidden>Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Login View -->
+    <section id="login-view" class="admin-login-section">
+      <div class="container">
+        <div class="admin-login-card">
+          <span class="eyebrow">Content Studio</span>
+          <h1>Welcome Back</h1>
+          <p>Enter your studio passcode to add videos, organize series, or update categories.</p>
+          <form id="login-form" class="admin-form">
+            <div class="field">
+              <label for="passcode-input">Studio Passcode</label>
+              <input type="password" id="passcode-input" placeholder="Enter passcode" autocomplete="current-password" required>
+            </div>
+            <p id="login-error" class="form-error" hidden></p>
+            <button type="submit" class="btn btn-primary" style="width: 100%;">Unlock Studio</button>
+          </form>
+          <p id="local-mode-hint" class="local-hint" hidden>
+            Local preview detected — use passcode <strong>demo</strong> to test in your browser.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dashboard View -->
+    <section id="dashboard-view" class="admin-dashboard" hidden>
+      <div class="container">
+        <div id="local-banner" class="admin-notice-banner" hidden>
+          <strong>Local Preview Mode:</strong> Changes save to this browser only. Deploy to Cloudflare Pages with KV to publish live.
+        </div>
+
+        <div class="admin-top-bar">
+          <div class="admin-tabs" role="tablist">
+            <button type="button" class="admin-tab active" data-tab="videos">Videos</button>
+            <button type="button" class="admin-tab" data-tab="series">Series &amp; Collections</button>
+            <button type="button" class="admin-tab" data-tab="categories">Categories</button>
+          </div>
+          <div id="save-toast" class="save-toast" aria-live="polite"></div>
+        </div>
+
+        <!-- TAB 1: VIDEOS -->
+        <div id="tab-videos" class="admin-panel">
+          <div class="admin-split">
+            <!-- Add / Edit Video Form -->
+            <div class="admin-card">
+              <div class="admin-card-head">
+                <h2 id="video-form-heading">Add a Video</h2>
+                <button type="button" id="cancel-video-edit" class="text-link" hidden>Cancel edit</button>
+              </div>
+
+              <form id="video-form" class="admin-form">
+                <input type="hidden" id="video-edit-id">
+
+                <div class="field">
+                  <label for="video-url">YouTube Link</label>
+                  <div class="input-with-btn">
+                    <input type="text" id="video-url" placeholder="Paste any youtube.com or youtu.be link" required>
+                    <button type="button" id="fetch-title-btn" class="btn btn-secondary btn-sm">Auto-fill</button>
+                  </div>
+                  <div id="yt-preview" class="yt-preview" hidden>
+                    <img id="yt-preview-img" alt="YouTube thumbnail preview">
+                    <span id="yt-preview-id"></span>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="video-title">Title</label>
+                  <input type="text" id="video-title" placeholder="e.g., Day 1: Quiet Snowfall" required>
+                </div>
+
+                <div class="field-row">
+                  <div class="field">
+                    <label for="video-category">Category</label>
+                    <select id="video-category" required></select>
+                  </div>
+                  <div class="field">
+                    <label for="video-duration">Duration</label>
+                    <input type="text" id="video-duration" placeholder="e.g., 12 min" required>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="video-desc">Short Description</label>
+                  <textarea id="video-desc" rows="3" placeholder="A calm 1–2 sentence overview of this session..." required></textarea>
+                </div>
+
+                <div class="field-row">
+                  <div class="field">
+                    <label for="video-series">Series / Collection <span class="muted">(optional)</span></label>
+                    <select id="video-series"></select>
+                  </div>
+                  <div class="field" id="series-order-wrap" hidden>
+                    <label for="video-series-order">Part / Day #</label>
+                    <input type="number" id="video-series-order" min="1" placeholder="e.g., 1">
+                  </div>
+                </div>
+
+                <label class="checkbox-field">
+                  <input type="checkbox" id="video-featured">
+                  <span>Feature on Home page <span class="muted">(up to 3 shown under "Begin Here")</span></span>
+                </label>
+
+                <button type="submit" id="video-submit-btn" class="btn btn-primary" style="width: 100%;">
+                  Publish Video
+                </button>
+              </form>
+            </div>
+
+            <!-- Existing Videos List -->
+            <div class="admin-card">
+              <div class="admin-card-head">
+                <h2>Library Videos (<span id="video-count">0</span>)</h2>
+                <select id="admin-video-filter" class="compact-select" aria-label="Filter videos list"></select>
+              </div>
+              <div id="admin-video-list" class="admin-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: SERIES & COLLECTIONS -->
+        <div id="tab-series" class="admin-panel" hidden>
+          <div class="admin-split">
+            <div class="admin-card">
+              <div class="admin-card-head">
+                <h2 id="series-form-heading">Create a Series</h2>
+                <button type="button" id="cancel-series-edit" class="text-link" hidden>Cancel edit</button>
+              </div>
+              <p class="admin-helper">
+                Group related videos together—like <em>12 Days of Christmas</em> or a <em>7-Day Morning Yoga</em> series. Assign videos to a series from the Videos tab.
+              </p>
+
+              <form id="series-form" class="admin-form">
+                <input type="hidden" id="series-edit-id">
+                <div class="field">
+                  <label for="series-title">Series Name</label>
+                  <input type="text" id="series-title" placeholder="e.g., 12 Days of Christmas" required>
+                </div>
+                <div class="field">
+                  <label for="series-desc">Description</label>
+                  <textarea id="series-desc" rows="3" placeholder="Briefly describe what this collection is about..."></textarea>
+                </div>
+                <button type="submit" id="series-submit-btn" class="btn btn-primary" style="width: 100%;">Save Series</button>
+              </form>
+            </div>
+
+            <div class="admin-card">
+              <div class="admin-card-head">
+                <h2>Your Series (<span id="series-count">0</span>)</h2>
+              </div>
+              <div id="admin-series-list" class="admin-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: CATEGORIES -->
+        <div id="tab-categories" class="admin-panel" hidden>
+          <div class="admin-split">
+            <div class="admin-card">
+              <div class="admin-card-head">
+                <h2>Add a Category</h2>
+              </div>
+              <p class="admin-helper">
+                Categories appear as filter pills at the top of your Library page (e.g., <em>Guided Imagery</em>, <em>Sleep</em>, <em>Yoga</em>).
+              </p>
+              <form id="category-form" class="admin-form">
+                <div class="field">
+                  <label for="category-name">Category Name</label>
+                  <input type="text" id="category-name" placeholder="e.g., Yoga" required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Add Category</button>
+              </form>
+            </div>
+
+            <div class="admin-card">
+              <div class="admin-card-head">
+                <h2>Active Categories (<span id="category-count">0</span>)</h2>
+              </div>
+              <div id="admin-category-list" class="admin-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/sessions.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
