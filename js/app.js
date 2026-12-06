@@ -1,6 +1,4 @@
 (() => {
-  const sessions = window.UNWINDED_SESSIONS || [];
-
   // Minimalist Zen line art SVGs used on fallback cards
   const ART_MOTIFS = [
     `<svg viewBox="0 0 200 120" fill="none" stroke="currentColor" stroke-width="1">
@@ -21,49 +19,116 @@
 
   const ICONS = {
     play: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
-    pause: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`,
-    audio: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>`,
     video: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>`,
-    wave: `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M2 12h2m4-6v12m4-9v6m4-11v16m4-10v4"/></svg>`
+    moon: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
+    eye: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+    layers: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>`,
+    arrowRight: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`,
+    arrowLeft: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`
   };
 
-  /* ------------------------------------------------------------------------
-     Card Renderer
-     ------------------------------------------------------------------------ */
-  function buildSessionCard(session, index) {
-    const isAudio = session.type === 'audio';
-    const formatLabel = isAudio ? 'Audio' : 'Video';
-    const formatIcon = isAudio ? ICONS.audio : ICONS.video;
+  let libraryData = {
+    categories: [],
+    series: [],
+    sessions: []
+  };
 
-    // Resolve thumbnail: Custom image > YouTube auto-thumb > Zen gradient art
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  /* ------------------------------------------------------------------------
+     Load Data (Cloudflare KV API -> localStorage preview -> sessions.js)
+     ------------------------------------------------------------------------ */
+  async function loadLibraryData() {
+    const fallback = window.UNWINDED_DATA || { categories: [], series: [], sessions: [] };
+
+    try {
+      const res = await fetch('/api/library', { cache: 'no-store' });
+      if (res.ok) {
+        const payload = await res.json();
+        if (payload && payload.initialized && payload.data) {
+          return payload.data;
+        }
+      }
+    } catch {
+      // Offline / local file:// preview
+    }
+
+    // Check local preview edits saved via admin.html in local mode
+    try {
+      const localDraft = localStorage.getItem('unwinded_local_library');
+      if (localDraft) return JSON.parse(localDraft);
+    } catch {
+      // Ignore storage restrictions
+    }
+
+    return fallback;
+  }
+
+  /* ------------------------------------------------------------------------
+     Helpers
+     ------------------------------------------------------------------------ */
+  function getSeriesById(id) {
+    return (libraryData.series || []).find(s => s.id === id) || null;
+  }
+
+  function getSeriesSessions(seriesId) {
+    return (libraryData.sessions || [])
+      .filter(s => s.seriesId === seriesId)
+      .sort((a, b) => (Number(a.seriesOrder) || 999) - (Number(b.seriesOrder) || 999));
+  }
+
+  /* ------------------------------------------------------------------------
+     Card Renderers
+     ------------------------------------------------------------------------ */
+  function buildSessionCard(session, index, options = {}) {
+    const { showSeriesBadge = true } = options;
+    const parentSeries = session.seriesId ? getSeriesById(session.seriesId) : null;
+
     let mediaMarkup = '';
     if (session.thumbnail) {
-      mediaMarkup = `<img src="${session.thumbnail}" alt="${session.title}" loading="lazy">`;
-    } else if (!isAudio && session.youtubeId) {
-      mediaMarkup = `<img src="https://i.ytimg.com/vi/${session.youtubeId}/hqdefault.jpg" alt="${session.title}" loading="lazy">`;
+      mediaMarkup = `<img src="${escapeHtml(session.thumbnail)}" alt="${escapeHtml(session.title)}" loading="lazy">`;
+    } else if (session.youtubeId) {
+      mediaMarkup = `<img src="https://i.ytimg.com/vi/${encodeURIComponent(session.youtubeId)}/hqdefault.jpg" alt="${escapeHtml(session.title)}" loading="lazy">`;
     } else {
       const styleClass = session.artStyle || 'art-lavender';
       const motif = ART_MOTIFS[index % ART_MOTIFS.length];
-      mediaMarkup = `<div class="card-art ${styleClass}">${motif}</div>`;
+      mediaMarkup = `<div class="card-art ${escapeHtml(styleClass)}">${motif}</div>`;
+    }
+
+    let leftBadge = '';
+    if (showSeriesBadge && parentSeries) {
+      const partTxt = session.seriesOrder ? ` · Part ${session.seriesOrder}` : '';
+      leftBadge = `<span class="badge badge-format">${ICONS.layers} ${escapeHtml(parentSeries.title)}${escapeHtml(partTxt)}</span>`;
+    } else if (!showSeriesBadge && session.seriesOrder) {
+      leftBadge = `<span class="badge badge-format">Part ${escapeHtml(session.seriesOrder)}</span>`;
+    } else {
+      leftBadge = `<span></span>`;
     }
 
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'session-card';
-    card.setAttribute('aria-label', `Play ${session.title} (${formatLabel}, ${session.duration})`);
+    card.setAttribute('aria-label', `Play ${session.title} (${session.duration})`);
     card.innerHTML = `
       <div class="card-media">
         ${mediaMarkup}
         <div class="card-badges">
-          <span class="badge badge-format">${formatIcon} ${formatLabel}</span>
-          <span class="badge">${session.duration}</span>
+          ${leftBadge}
+          ${session.duration ? `<span class="badge">${escapeHtml(session.duration)}</span>` : ''}
         </div>
         <span class="card-play-btn" aria-hidden="true">${ICONS.play}</span>
       </div>
       <div class="card-body">
-        <span class="card-category">${session.category}</span>
-        <h3 class="card-title">${session.title}</h3>
-        <p class="card-desc">${session.description}</p>
+        <span class="card-category">${escapeHtml(session.category)}</span>
+        <h3 class="card-title">${escapeHtml(session.title)}</h3>
+        <p class="card-desc">${escapeHtml(session.description)}</p>
       </div>
     `;
 
@@ -71,87 +136,37 @@
     return card;
   }
 
-  /* ------------------------------------------------------------------------
-     Home Page: Featured Sessions
-     ------------------------------------------------------------------------ */
-  const featuredContainer = document.getElementById('featured-sessions');
-  if (featuredContainer) {
-    const featured = sessions.filter(s => s.featured).slice(0, 3);
-    featured.forEach((session, idx) => {
-      featuredContainer.appendChild(buildSessionCard(session, idx));
-    });
+  function buildSeriesCard(series, count, onSelect) {
+    const firstVideoWithThumb = getSeriesSessions(series.id).find(v => v.youtubeId);
+    const thumbMarkup = firstVideoWithThumb
+      ? `<img src="https://i.ytimg.com/vi/${encodeURIComponent(firstVideoWithThumb.youtubeId)}/hqdefault.jpg" alt="${escapeHtml(series.title)}" loading="lazy">`
+      : `<div class="card-art ${escapeHtml(series.artStyle || 'art-dusk')}">${ART_MOTIFS[1]}</div>`;
+
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'series-card';
+    card.innerHTML = `
+      <div class="series-card-media">
+        ${thumbMarkup}
+        <span class="badge badge-format series-count-badge">${ICONS.layers} ${count} ${count === 1 ? 'Session' : 'Sessions'}</span>
+      </div>
+      <div class="series-card-body">
+        <span class="card-category">Series Collection</span>
+        <h3 class="series-card-title">${escapeHtml(series.title)}</h3>
+        <p class="card-desc">${escapeHtml(series.description || '')}</p>
+        <span class="series-open-link">Open collection ${ICONS.arrowRight}</span>
+      </div>
+    `;
+
+    card.addEventListener('click', () => onSelect(series.id));
+    return card;
   }
 
   /* ------------------------------------------------------------------------
-     Library Page: Auto-Categories + Format Filter
-     ------------------------------------------------------------------------ */
-  const libraryGrid = document.getElementById('library-grid');
-  const categoryBar = document.getElementById('category-filters');
-  const formatButtons = document.querySelectorAll('.format-btn');
-
-  if (libraryGrid && categoryBar) {
-    let activeCategory = 'All';
-    let activeFormat = 'all';
-
-    // Automatically extract unique categories from sessions.js
-    const categories = ['All', ...new Set(sessions.map(s => s.category))];
-
-    function renderCategoryPills() {
-      categoryBar.innerHTML = '';
-      categories.forEach(cat => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `filter-pill ${cat === activeCategory ? 'active' : ''}`;
-        btn.textContent = cat;
-        btn.addEventListener('click', () => {
-          activeCategory = cat;
-          renderCategoryPills();
-          renderLibrary();
-        });
-        categoryBar.appendChild(btn);
-      });
-    }
-
-    function renderLibrary() {
-      const filtered = sessions.filter(s => {
-        const matchCat = activeCategory === 'All' || s.category === activeCategory;
-        const matchFmt = activeFormat === 'all' || s.type === activeFormat;
-        return matchCat && matchFmt;
-      });
-
-      libraryGrid.innerHTML = '';
-      if (!filtered.length) {
-        libraryGrid.innerHTML = `
-          <div class="empty-state">
-            <p>No sessions match this combination yet. Try selecting <strong>All</strong> to view the full library.</p>
-          </div>
-        `;
-        return;
-      }
-
-      filtered.forEach((session, idx) => {
-        libraryGrid.appendChild(buildSessionCard(session, idx));
-      });
-    }
-
-    formatButtons.forEach(btn => {
-      btn.addEventListener('click', () => {
-        formatButtons.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        activeFormat = btn.dataset.format;
-        renderLibrary();
-      });
-    });
-
-    renderCategoryPills();
-    renderLibrary();
-  }
-
-  /* ------------------------------------------------------------------------
-     Theater Modal (YouTube Facade + Custom R2 Audio Player)
+     Theater Modal (YouTube Video + Dim Screen / Listen Mode + Series Next)
      ------------------------------------------------------------------------ */
   let modalBackdrop = null;
-  let activeAudio = null;
+  let isDimmed = false;
 
   function ensureModal() {
     if (modalBackdrop) return modalBackdrop;
@@ -168,15 +183,28 @@
             <span class="dot"></span>
             <span id="modal-duration"></span>
           </div>
-          <button type="button" class="modal-close" aria-label="Close session player">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-              <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-            </svg>
-          </button>
+          <div class="modal-top-actions">
+            <button type="button" class="dim-toggle-btn" id="dim-toggle-btn" title="Dim the video for eyes-closed listening">
+              ${ICONS.moon} <span>Listen Mode</span>
+            </button>
+            <button type="button" class="modal-close" aria-label="Close video player">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </div>
         </div>
         <div id="modal-stage"></div>
         <div class="modal-body">
-          <h3 id="modal-title"></h3>
+          <div class="modal-body-head">
+            <div>
+              <p id="modal-series-tag" class="modal-series-tag" hidden></p>
+              <h3 id="modal-title"></h3>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="modal-next-btn" hidden>
+              Next in Series ${ICONS.arrowRight}
+            </button>
+          </div>
           <p id="modal-desc"></p>
         </div>
       </div>
@@ -185,6 +213,7 @@
     document.body.appendChild(modalBackdrop);
 
     modalBackdrop.querySelector('.modal-close').addEventListener('click', closeTheaterModal);
+    modalBackdrop.querySelector('#dim-toggle-btn').addEventListener('click', toggleDimMode);
     modalBackdrop.addEventListener('click', (e) => {
       if (e.target === modalBackdrop) closeTheaterModal();
     });
@@ -197,133 +226,88 @@
     return modalBackdrop;
   }
 
-  function formatTime(seconds) {
-    if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
-    const m = Math.floor(seconds / 60);
-    const s = Math.floor(seconds % 60);
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  function setDimMode(active) {
+    isDimmed = active;
+    if (!modalBackdrop) return;
+    const veil = modalBackdrop.querySelector('#listen-veil');
+    const btn = modalBackdrop.querySelector('#dim-toggle-btn');
+    if (veil) veil.classList.toggle('active', active);
+    if (btn) {
+      btn.classList.toggle('active', active);
+      btn.innerHTML = active
+        ? `${ICONS.eye} <span>Show Video</span>`
+        : `${ICONS.moon} <span>Listen Mode</span>`;
+    }
+  }
+
+  function toggleDimMode() {
+    setDimMode(!isDimmed);
   }
 
   function openTheaterModal(session) {
     const modal = ensureModal();
     const stage = modal.querySelector('#modal-stage');
+    const dimBtn = modal.querySelector('#dim-toggle-btn');
+    const seriesTag = modal.querySelector('#modal-series-tag');
+    const nextBtn = modal.querySelector('#modal-next-btn');
 
-    modal.querySelector('#modal-category').textContent = session.category;
-    modal.querySelector('#modal-duration').textContent = session.duration;
-    modal.querySelector('#modal-title').textContent = session.title;
-    modal.querySelector('#modal-desc').textContent = session.description;
+    setDimMode(false);
 
-    if (session.type === 'youtube') {
-      if (session.youtubeId) {
-        stage.innerHTML = `
-          <div class="video-stage">
-            <iframe
-              src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(session.youtubeId)}?autoplay=1&rel=0&modestbranding=1"
-              title="${session.title}"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowfullscreen>
-            </iframe>
-          </div>
-        `;
+    modal.querySelector('#modal-category').textContent = session.category || '';
+    modal.querySelector('#modal-duration').textContent = session.duration || '';
+    modal.querySelector('#modal-title').textContent = session.title || '';
+    modal.querySelector('#modal-desc').textContent = session.description || '';
+
+    // Check if part of a Series
+    const parentSeries = session.seriesId ? getSeriesById(session.seriesId) : null;
+    if (parentSeries) {
+      const ordered = getSeriesSessions(parentSeries.id);
+      const currentIdx = ordered.findIndex(v => v.id === session.id);
+      const partLabel = session.seriesOrder ? `Part ${session.seriesOrder}` : `Session ${currentIdx + 1}`;
+      seriesTag.textContent = `${parentSeries.title} · ${partLabel} of ${ordered.length}`;
+      seriesTag.hidden = false;
+
+      const nextSession = currentIdx >= 0 && currentIdx < ordered.length - 1 ? ordered[currentIdx + 1] : null;
+      if (nextSession) {
+        nextBtn.hidden = false;
+        nextBtn.onclick = () => openTheaterModal(nextSession);
       } else {
-        stage.innerHTML = `
-          <div class="audio-stage">
-            <div class="breath-orb">${ICONS.video}</div>
-            <p class="media-notice">Video preview slot — add a YouTube ID in <code>js/sessions.js</code> to stream here.</p>
-          </div>
-        `;
+        nextBtn.hidden = true;
       }
     } else {
-      // Custom Cloudflare R2 Audio Sanctuary
+      seriesTag.hidden = true;
+      nextBtn.hidden = true;
+    }
+
+    if (session.youtubeId) {
+      dimBtn.hidden = false;
       stage.innerHTML = `
-        <div class="audio-stage">
-          <div class="breath-orb" id="breath-orb">${ICONS.wave}</div>
-          <div class="audio-controls">
-            <button type="button" class="audio-skip" id="skip-back">-15s</button>
-            <button type="button" class="audio-play-main" id="audio-play-btn" aria-label="Play or pause audio">
-              ${ICONS.play}
-            </button>
-            <button type="button" class="audio-skip" id="skip-fwd">+15s</button>
-          </div>
-          <div class="audio-progress-wrap">
-            <input type="range" class="audio-scrubber" id="audio-scrubber" min="0" max="100" value="0" step="0.1" aria-label="Audio progress">
-            <div class="audio-times">
-              <span id="audio-current">0:00</span>
-              <span id="audio-total">${session.duration}</span>
+        <div class="video-stage">
+          <iframe
+            src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(session.youtubeId)}?autoplay=1&rel=0&modestbranding=1"
+            title="${escapeHtml(session.title)}"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen>
+          </iframe>
+          <div class="listen-veil" id="listen-veil">
+            <div class="listen-veil-inner">
+              <div class="breath-orb playing"></div>
+              <p class="listen-veil-title">Eyes-Closed Listen Mode</p>
+              <p class="listen-veil-sub">Audio continues playing softly beneath the dimmed screen.</p>
+              <button type="button" class="btn-veil-reveal" id="reveal-video-btn">Tap to return to video</button>
             </div>
           </div>
-          <div id="audio-status"></div>
         </div>
       `;
-
-      const playBtn = stage.querySelector('#audio-play-btn');
-      const skipBack = stage.querySelector('#skip-back');
-      const skipFwd = stage.querySelector('#skip-fwd');
-      const scrubber = stage.querySelector('#audio-scrubber');
-      const currentEl = stage.querySelector('#audio-current');
-      const totalEl = stage.querySelector('#audio-total');
-      const orb = stage.querySelector('#breath-orb');
-      const statusEl = stage.querySelector('#audio-status');
-
-      if (!session.audioUrl) {
-        statusEl.innerHTML = `<p class="media-notice">Audio preview slot — add your Cloudflare R2 MP3 URL in <code>js/sessions.js</code>.</p>`;
-        playBtn.addEventListener('click', () => {
-          orb.classList.toggle('playing');
-          playBtn.innerHTML = orb.classList.contains('playing') ? ICONS.pause : ICONS.play;
-        });
-      } else {
-        activeAudio = new Audio(session.audioUrl);
-        activeAudio.preload = 'metadata';
-
-        activeAudio.addEventListener('loadedmetadata', () => {
-          totalEl.textContent = formatTime(activeAudio.duration);
-        });
-
-        activeAudio.addEventListener('timeupdate', () => {
-          if (!activeAudio || !activeAudio.duration) return;
-          scrubber.value = (activeAudio.currentTime / activeAudio.duration) * 100;
-          currentEl.textContent = formatTime(activeAudio.currentTime);
-        });
-
-        activeAudio.addEventListener('ended', () => {
-          orb.classList.remove('playing');
-          playBtn.innerHTML = ICONS.play;
-        });
-
-        activeAudio.addEventListener('error', () => {
-          statusEl.innerHTML = `<p class="media-notice">Unable to load audio file. Check the R2 public URL and CORS settings.</p>`;
-          orb.classList.remove('playing');
-          playBtn.innerHTML = ICONS.play;
-        });
-
-        playBtn.addEventListener('click', () => {
-          if (activeAudio.paused) {
-            activeAudio.play();
-            orb.classList.add('playing');
-            playBtn.innerHTML = ICONS.pause;
-          } else {
-            activeAudio.pause();
-            orb.classList.remove('playing');
-            playBtn.innerHTML = ICONS.play;
-          }
-        });
-
-        skipBack.addEventListener('click', () => {
-          activeAudio.currentTime = Math.max(0, activeAudio.currentTime - 15);
-        });
-
-        skipFwd.addEventListener('click', () => {
-          if (activeAudio.duration) {
-            activeAudio.currentTime = Math.min(activeAudio.duration, activeAudio.currentTime + 15);
-          }
-        });
-
-        scrubber.addEventListener('input', () => {
-          if (activeAudio.duration) {
-            activeAudio.currentTime = (scrubber.value / 100) * activeAudio.duration;
-          }
-        });
-      }
+      stage.querySelector('#reveal-video-btn').addEventListener('click', () => setDimMode(false));
+    } else {
+      dimBtn.hidden = true;
+      stage.innerHTML = `
+        <div class="video-placeholder-stage">
+          <div class="breath-orb">${ICONS.video}</div>
+          <p class="media-notice">Video coming soon — add a YouTube link in the Admin Portal to publish here.</p>
+        </div>
+      `;
     }
 
     document.body.classList.add('modal-open');
@@ -334,18 +318,190 @@
     if (!modalBackdrop) return;
     modalBackdrop.classList.remove('open');
     document.body.classList.remove('modal-open');
+    setDimMode(false);
 
-    if (activeAudio) {
-      activeAudio.pause();
-      activeAudio.src = '';
-      activeAudio = null;
-    }
-
-    // Clear stage after transition so YouTube playback stops immediately
     setTimeout(() => {
       const stage = modalBackdrop.querySelector('#modal-stage');
       if (stage) stage.innerHTML = '';
     }, 300);
+  }
+
+  /* ------------------------------------------------------------------------
+     Page Initializers
+     ------------------------------------------------------------------------ */
+  function initHomePage() {
+    const featuredContainer = document.getElementById('featured-sessions');
+    if (!featuredContainer) return;
+
+    const featured = (libraryData.sessions || []).filter(s => s.featured).slice(0, 3);
+    featuredContainer.innerHTML = '';
+
+    if (!featured.length) {
+      featuredContainer.innerHTML = `
+        <div class="empty-state">
+          <p>New guided sessions are on their way. Visit the <a href="library.html" style="color: var(--accent); text-decoration: underline;">Library</a> soon.</p>
+        </div>
+      `;
+      return;
+    }
+
+    featured.forEach((session, idx) => {
+      featuredContainer.appendChild(buildSessionCard(session, idx));
+    });
+  }
+
+  function initLibraryPage() {
+    const libraryGrid = document.getElementById('library-grid');
+    const categoryBar = document.getElementById('category-filters');
+    const seriesSection = document.getElementById('series-section');
+    const seriesGrid = document.getElementById('series-grid');
+    const seriesBanner = document.getElementById('series-detail-banner');
+    const libraryControls = document.getElementById('library-controls');
+
+    if (!libraryGrid || !categoryBar) return;
+
+    let activeCategory = 'All';
+    let activeSeriesId = null;
+
+    // Support direct links like library.html?series=12-days-of-christmas
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramSeries = urlParams.get('series');
+    if (paramSeries && getSeriesById(paramSeries)) {
+      activeSeriesId = paramSeries;
+    }
+
+    // Build category list from configured categories + any categories used on videos
+    const usedCats = (libraryData.sessions || []).map(s => s.category).filter(Boolean);
+    const allCats = [...new Set([...(libraryData.categories || []), ...usedCats])];
+    const categories = ['All', ...allCats];
+
+    function renderCategoryPills() {
+      categoryBar.innerHTML = '';
+      categories.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `filter-pill ${!activeSeriesId && cat === activeCategory ? 'active' : ''}`;
+        btn.textContent = cat;
+        btn.addEventListener('click', () => {
+          activeSeriesId = null;
+          activeCategory = cat;
+          updateUrlParam(null);
+          renderAll();
+        });
+        categoryBar.appendChild(btn);
+      });
+    }
+
+    function updateUrlParam(seriesId) {
+      if (!window.history || !window.history.replaceState) return;
+      const url = new URL(window.location.href);
+      if (seriesId) {
+        url.searchParams.set('series', seriesId);
+      } else {
+        url.searchParams.delete('series');
+      }
+      window.history.replaceState({}, '', url);
+    }
+
+    function openSeries(seriesId) {
+      activeSeriesId = seriesId;
+      updateUrlParam(seriesId);
+      renderAll();
+      window.scrollTo({ top: 140, behavior: 'smooth' });
+    }
+
+    function renderSeriesRow() {
+      if (!seriesSection || !seriesGrid) return;
+      const availableSeries = (libraryData.series || []).filter(s => getSeriesSessions(s.id).length > 0);
+
+      // Show Collections shelf when viewing "All" (and not already drilled into a series)
+      if (!activeSeriesId && activeCategory === 'All' && availableSeries.length > 0) {
+        seriesSection.hidden = false;
+        seriesGrid.innerHTML = '';
+        availableSeries.forEach(series => {
+          const count = getSeriesSessions(series.id).length;
+          seriesGrid.appendChild(buildSeriesCard(series, count, openSeries));
+        });
+      } else {
+        seriesSection.hidden = true;
+      }
+    }
+
+    function renderSeriesBanner() {
+      if (!seriesBanner) return;
+      if (!activeSeriesId) {
+        seriesBanner.hidden = true;
+        if (libraryControls) libraryControls.hidden = false;
+        return;
+      }
+
+      const series = getSeriesById(activeSeriesId);
+      if (!series) {
+        activeSeriesId = null;
+        seriesBanner.hidden = true;
+        if (libraryControls) libraryControls.hidden = false;
+        return;
+      }
+
+      if (libraryControls) libraryControls.hidden = true;
+      const count = getSeriesSessions(series.id).length;
+      seriesBanner.hidden = false;
+      seriesBanner.innerHTML = `
+        <button type="button" class="back-link" id="back-to-library">${ICONS.arrowLeft} Back to full library</button>
+        <div class="series-banner-content">
+          <span class="eyebrow">Series Collection · ${count} ${count === 1 ? 'Session' : 'Sessions'}</span>
+          <h2>${escapeHtml(series.title)}</h2>
+          ${series.description ? `<p>${escapeHtml(series.description)}</p>` : ''}
+        </div>
+      `;
+      seriesBanner.querySelector('#back-to-library').addEventListener('click', () => {
+        activeSeriesId = null;
+        updateUrlParam(null);
+        renderAll();
+      });
+    }
+
+    function renderGrid() {
+      libraryGrid.innerHTML = '';
+
+      if (activeSeriesId) {
+        const items = getSeriesSessions(activeSeriesId);
+        if (!items.length) {
+          libraryGrid.innerHTML = `<div class="empty-state"><p>No videos have been added to this series yet.</p></div>`;
+          return;
+        }
+        items.forEach((session, idx) => {
+          libraryGrid.appendChild(buildSessionCard(session, idx, { showSeriesBadge: false }));
+        });
+        return;
+      }
+
+      const filtered = (libraryData.sessions || []).filter(s => {
+        return activeCategory === 'All' || s.category === activeCategory;
+      });
+
+      if (!filtered.length) {
+        libraryGrid.innerHTML = `
+          <div class="empty-state">
+            <p>No sessions in <strong>${escapeHtml(activeCategory)}</strong> yet. Check back soon or select <strong>All</strong>.</p>
+          </div>
+        `;
+        return;
+      }
+
+      filtered.forEach((session, idx) => {
+        libraryGrid.appendChild(buildSessionCard(session, idx, { showSeriesBadge: true }));
+      });
+    }
+
+    function renderAll() {
+      renderCategoryPills();
+      renderSeriesRow();
+      renderSeriesBanner();
+      renderGrid();
+    }
+
+    renderAll();
   }
 
   /* ------------------------------------------------------------------------
@@ -377,4 +533,11 @@
 
   const yearEl = document.getElementById('year');
   if (yearEl) yearEl.textContent = new Date().getFullYear();
+
+  // Boot
+  loadLibraryData().then(data => {
+    libraryData = data;
+    initHomePage();
+    initLibraryPage();
+  });
 })();
