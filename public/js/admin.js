@@ -139,7 +139,7 @@
       return code === 'demo';
     }
 
-    const res = await fetch('/api/library', {
+    const res = await fetch('/api/admin', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -148,6 +148,9 @@
       body: JSON.stringify({ action: 'verify' })
     });
     if (res.ok) return true;
+    if (res.status === 429) {
+      throw new Error('Too many attempts. Please wait 10 seconds and try again.');
+    }
 
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || 'Incorrect passcode.');
@@ -184,7 +187,7 @@
 
     showToast('Saving...');
     try {
-      const res = await fetch('/api/library', {
+      const res = await fetch('/api/admin', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -192,6 +195,11 @@
         },
         body: JSON.stringify(state)
       });
+
+      if (res.status === 429) {
+        showToast('Too many rapid saves. Wait 10 seconds and try again.', true);
+        return false;
+      }
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -288,14 +296,16 @@
     }
 
     if (isLocalMode) {
-      showToast('Auto-fill works once deployed to Cloudflare Pages.');
+      showToast('Auto-fill works once deployed to Cloudflare.');
       return;
     }
 
     fetchTitleBtn.disabled = true;
     fetchTitleBtn.textContent = 'Checking...';
     try {
-      const res = await fetch(`/api/library?oembed=${encodeURIComponent(id)}`);
+      const res = await fetch(`/api/admin?oembed=${encodeURIComponent(id)}`, {
+        headers: { 'Authorization': `Bearer ${passcode}` }
+      });
       if (!res.ok) throw new Error();
       const meta = await res.json();
       if (meta.title) {
