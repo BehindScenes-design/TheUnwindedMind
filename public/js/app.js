@@ -305,7 +305,7 @@
       stage.innerHTML = `
         <div class="video-placeholder-stage">
           <div class="breath-orb">${ICONS.video}</div>
-          <p class="media-notice">Video coming soon — add a YouTube link in the Admin Portal to publish here.</p>
+          <p class="media-notice">Under Construction - Add a YouTube link in the Admin Portal.</p>
         </div>
       `;
     }
