@@ -20,7 +20,30 @@ function constantTimeEqual(a, b) {
   return diff === 0;
 }
 
-async function handleApi(request, env, url) {
+async function handlePublicLibrary(env) {
+  if (!env.LIBRARY_KV) {
+    return jsonResponse({ initialized: false, data: null, warning: 'LIBRARY_KV not bound' });
+  }
+
+  const stored = await env.LIBRARY_KV.get(KV_KEY, 'json');
+  return stored
+    ? jsonResponse({ initialized: true, data: stored })
+    : jsonResponse({ initialized: false, data: null });
+}
+
+async function handleAdminApi(request, env, url) {
+  if (!env.ADMIN_PASSWORD) {
+    return jsonResponse({ error: 'ADMIN_PASSWORD is not configured in Worker secrets.' }, 500);
+  }
+
+  const authHeader = request.headers.get('Authorization') || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+
+  if (!constantTimeEqual(token, env.ADMIN_PASSWORD)) {
+    return jsonResponse({ error: 'Incorrect passcode.' }, 401);
+  }
+
+  // Authenticated YouTube title auto-fill
   if (request.method === 'GET') {
     const oembedId = url.searchParams.get('oembed');
     if (oembedId && /^[a-zA-Z0-9_-]{11}$/.test(oembedId)) {
@@ -34,29 +57,11 @@ async function handleApi(request, env, url) {
         return jsonResponse({ error: 'Could not reach YouTube' }, 502);
       }
     }
-
-    if (!env.LIBRARY_KV) {
-      return jsonResponse({ initialized: false, data: null, warning: 'LIBRARY_KV not bound' });
-    }
-
-    const stored = await env.LIBRARY_KV.get(KV_KEY, 'json');
-    return stored
-      ? jsonResponse({ initialized: true, data: stored })
-      : jsonResponse({ initialized: false, data: null });
+    return jsonResponse({ error: 'Missing or invalid oembed parameter.' }, 400);
   }
 
+  // Authenticated login check & KV writes
   if (request.method === 'POST') {
-    if (!env.ADMIN_PASSWORD) {
-      return jsonResponse({ error: 'ADMIN_PASSWORD is not configured in Worker secrets.' }, 500);
-    }
-
-    const authHeader = request.headers.get('Authorization') || '';
-    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
-
-    if (!constantTimeEqual(token, env.ADMIN_PASSWORD)) {
-      return jsonResponse({ error: 'Incorrect passcode.' }, 401);
-    }
-
     let body;
     try {
       body = await request.json();
@@ -94,33 +99,34 @@ export default {
       url.hostname === 'localhost' ||
       url.hostname === '127.0.0.1';
 
-    // Public site & workers.dev: block all admin files and write routes
+    // Public read-only library endpoint (allowed on all hosts)
+    if (url.pathname === '/api/library') {
+      if (request.method !== 'GET') {
+        return new Response('Not Found', { status: 404 });
+      }
+      return handlePublicLibrary(env);
+    }
+
+    // Public site & workers.dev: block all admin files and admin API
     if (!isAdminHost) {
       if (
         url.pathname === '/admin' ||
         url.pathname === '/admin/' ||
         url.pathname === '/admin.html' ||
-        url.pathname === '/js/admin.js'
+        url.pathname === '/js/admin.js' ||
+        url.pathname === '/api/admin'
       ) {
         return new Response('Not Found', { status: 404 });
       }
-
-      if (url.pathname === '/api/library') {
-        if (request.method !== 'GET' || url.searchParams.has('oembed')) {
-          return new Response('Not Found', { status: 404 });
-        }
-        return handleApi(request, env, url);
-      }
-
       return env.ASSETS.fetch(request);
     }
 
     // Admin subdomain (admin.theunwindedmind.com)
-    if (url.pathname === '/api/library') {
-      return handleApi(request, env, url);
+    if (url.pathname === '/api/admin') {
+      return handleAdminApi(request, env, url);
     }
 
-    // Serve admin.html directly at https://admin.theunwindedmind.com/
+    // Serve admin.html cleanly at https://admin.theunwindedmind.com/
     if (url.pathname === '/' || url.pathname === '/index.html') {
       const cleanRes = await env.ASSETS.fetch(new Request(new URL('/admin', url), request));
       if (cleanRes.status === 200) return cleanRes;
