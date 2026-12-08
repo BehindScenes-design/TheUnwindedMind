@@ -1,4 +1,5 @@
 const KV_KEY = 'library_data_v1';
+const ADMIN_HOST = 'admin.theunwindedmind.com';
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -88,9 +89,44 @@ async function handleApi(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const isAdminHost =
+      url.hostname === ADMIN_HOST ||
+      url.hostname === 'localhost' ||
+      url.hostname === '127.0.0.1';
+
+    // Public site & workers.dev: block all admin files and write routes
+    if (!isAdminHost) {
+      if (
+        url.pathname === '/admin' ||
+        url.pathname === '/admin/' ||
+        url.pathname === '/admin.html' ||
+        url.pathname === '/js/admin.js'
+      ) {
+        return new Response('Not Found', { status: 404 });
+      }
+
+      if (url.pathname === '/api/library') {
+        if (request.method !== 'GET' || url.searchParams.has('oembed')) {
+          return new Response('Not Found', { status: 404 });
+        }
+        return handleApi(request, env, url);
+      }
+
+      return env.ASSETS.fetch(request);
+    }
+
+    // Admin subdomain (admin.theunwindedmind.com)
     if (url.pathname === '/api/library') {
       return handleApi(request, env, url);
     }
+
+    // Serve admin.html directly at https://admin.theunwindedmind.com/
+    if (url.pathname === '/' || url.pathname === '/index.html') {
+      const cleanRes = await env.ASSETS.fetch(new Request(new URL('/admin', url), request));
+      if (cleanRes.status === 200) return cleanRes;
+      return env.ASSETS.fetch(new Request(new URL('/admin.html', url), request));
+    }
+
     return env.ASSETS.fetch(request);
   }
 };
