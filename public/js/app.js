@@ -292,8 +292,8 @@
           <div class="listen-veil" id="listen-veil">
             <div class="listen-veil-inner">
               <div class="breath-orb playing"></div>
-              <p class="listen-veil-title">Eyes-Closed Listen Mode</p>
-              <p class="listen-veil-sub">Audio continues playing softly beneath the dimmed screen.</p>
+              <p class="listen-veil-title">Listen Mode</p>
+              <p class="listen-veil-sub">Audio will continue playing beneath the dimmed screen.</p>
               <button type="button" class="btn-veil-reveal" id="reveal-video-btn">Tap to return to video</button>
             </div>
           </div>
