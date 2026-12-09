@@ -226,9 +226,22 @@
     return modalBackdrop;
   }
 
+  function updateThemeColor(dark) {
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.appendChild(meta);
+    }
+    meta.content = dark ? '#15111A' : '#F9F8F6';
+  }
+
   function setDimMode(active) {
     isDimmed = active;
+    document.documentElement.classList.toggle('listen-mode', active);
+    updateThemeColor(active);
     if (!modalBackdrop) return;
+    modalBackdrop.classList.toggle('listen-mode', active);
     const veil = modalBackdrop.querySelector('#listen-veil');
     const btn = modalBackdrop.querySelector('#dim-toggle-btn');
     if (veil) veil.classList.toggle('active', active);
