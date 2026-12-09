@@ -158,7 +158,7 @@
 
   async function fetchCurrentState() {
     const starter = window.UNWINDED_DATA || {
-      categories: ['Guided Imagery', 'Stress & Focus', 'Sleep', 'Yoga'],
+      categories: ['Meditation', 'Calm & Focus', 'Sleep', 'Yoga'],
       series: [],
       sessions: []
     };
