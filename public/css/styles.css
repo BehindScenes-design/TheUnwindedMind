@@ -202,8 +202,9 @@ section {
 }
 
 .brand-mark {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
   color: var(--accent);
   flex-shrink: 0;
 }
@@ -724,7 +725,12 @@ section {
   height: 100%;
   object-fit: cover;
 }
-
+.portrait-frame.is-logo img {
+  position: static;
+  width: 72%;
+  height: auto;
+  object-fit: contain;
+}
 .portrait-placeholder-text {
   font-family: var(--font-serif);
   font-size: 1.25rem;
