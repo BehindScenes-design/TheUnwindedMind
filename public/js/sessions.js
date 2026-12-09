@@ -1,12 +1,12 @@
 /**
  * THE UNWINDED MIND — Fallback / Starter Library Data
- * Once saved via /admin.html on Cloudflare Pages, live data loads from /api/library (Cloudflare KV).
+ * Once saved via admin.theunwindedmind.com on Cloudflare Workers, live data loads from /api/library (Cloudflare KV).
  */
 
 window.UNWINDED_DATA = {
   categories: [
-    "Guided Imagery",
-    "Stress & Focus",
+    "Meditation",
+    "Calm & Focus",
     "Sleep",
     "Yoga"
   ],
@@ -14,7 +14,7 @@ window.UNWINDED_DATA = {
     {
       id: "12-days-of-christmas",
       title: "12 Days of Christmas",
-      description: "Twelve calm, daily guided imagery sessions to bring quiet and presence to a busy holiday season.",
+      description: "Twelve calm, daily guided meditation sessions to bring quiet and presence to a busy holiday season.",
       artStyle: "art-dusk"
     }
   ],
@@ -22,34 +22,34 @@ window.UNWINDED_DATA = {
     {
       id: "five-minute-mental-clearing",
       title: "Five-Minute Midday Unwind",
-      category: "Stress & Focus",
+      category: "Calm & Focus",
       duration: "5 min",
       featured: true,
-      description: "A concise breath and visual-anchoring reset for crowded workdays when your thoughts feel tangled.",
+      description: "A short breathing reset for busy days when your thoughts feel crowded or rushed.",
       youtubeId: "",
       seriesId: "",
       seriesOrder: null,
       artStyle: "art-mist"
     },
     {
-      id: "safe-harbor-imagery",
-      title: "Building Your Internal Safe Space",
-      category: "Guided Imagery",
+      id: "quiet-retreat-meditation",
+      title: "Finding Your Quiet Retreat",
+      category: "Meditation",
       duration: "16 min",
       featured: true,
-      description: "An evidence based foundational guided imagery exercise you can return to whenever overwhelm spikes.",
+      description: "A peaceful guided meditation you can return to anytime you want a calm mental getaway.",
       youtubeId: "",
       seriesId: "",
       seriesOrder: null,
       artStyle: "art-sage-plum"
     },
     {
-      id: "body-scan-for-deep-rest",
-      title: "Progressive Release for Deep Sleep",
+      id: "evening-unwind-sleep",
+      title: "Unwinding for Deep Sleep",
       category: "Sleep",
       duration: "20 min",
       featured: true,
-      description: "Gentle somatic awareness paired with warm imagery to release jaw, shoulder, and cognitive tension.",
+      description: "A slow, relaxing evening wind-down to help you let go of the day and drift off peacefully.",
       youtubeId: "",
       seriesId: "",
       seriesOrder: null,
@@ -58,7 +58,7 @@ window.UNWINDED_DATA = {
     {
       id: "xmas-day-1",
       title: "Day 1: Quiet Snowfall",
-      category: "Guided Imagery",
+      category: "Meditation",
       duration: "10 min",
       featured: false,
       description: "Step away from holiday noise and settle into the hush of fresh winter snow.",
@@ -70,10 +70,10 @@ window.UNWINDED_DATA = {
     {
       id: "xmas-day-2",
       title: "Day 2: Warm Hearth & Soft Breath",
-      category: "Guided Imagery",
+      category: "Meditation",
       duration: "12 min",
       featured: false,
-      description: "A grounding warmth visualization designed to release end-of-year tension.",
+      description: "A cozy, calming fireside meditation designed to help you relax and let go of end-of-year stress.",
       youtubeId: "",
       seriesId: "12-days-of-christmas",
       seriesOrder: 2,
