@@ -1,5 +1,6 @@
 const KV_KEY = 'library_data_v1';
 const ADMIN_HOST = 'admin.theunwindedmind.com';
+const PREVIEW_COOKIE = 'unwinded_preview';
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -18,6 +19,22 @@ function constantTimeEqual(a, b) {
     diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   }
   return diff === 0;
+}
+
+function getCookie(request, name) {
+  const header = request.headers.get('Cookie') || '';
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    if (part.slice(0, idx).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return '';
+      }
+    }
+  }
+  return '';
 }
 
 async function handlePublicLibrary(env) {
@@ -99,16 +116,9 @@ export default {
       url.hostname === 'localhost' ||
       url.hostname === '127.0.0.1';
 
-    // Public read-only library endpoint (allowed on all hosts)
-    if (url.pathname === '/api/library') {
-      if (request.method !== 'GET') {
-        return new Response('Not Found', { status: 404 });
-      }
-      return handlePublicLibrary(env);
-    }
-
-    // Public site & workers.dev: block all admin files and admin API
+    // Public site & workers.dev
     if (!isAdminHost) {
+      // Always block admin files and admin API on public host
       if (
         url.pathname === '/admin' ||
         url.pathname === '/admin/' ||
@@ -118,10 +128,76 @@ export default {
       ) {
         return new Response('Not Found', { status: 404 });
       }
+
+      // Launch lock (set SITE_MODE in Worker Variables: "construction", "not_found", or "live")
+      const siteMode = (env.SITE_MODE || 'live').trim().toLowerCase();
+      if (siteMode !== 'live') {
+        const previewParam = url.searchParams.get('preview');
+
+        // Visit ?preview=off to lock your own browser back out for testing
+        if (previewParam === 'off') {
+          url.searchParams.delete('preview');
+          return new Response(null, {
+            status: 302,
+            headers: {
+              'Location': url.toString(),
+              'Set-Cookie': `${PREVIEW_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
+              'Cache-Control': 'no-store'
+            }
+          });
+        }
+
+        // Optional private preview link: https://theunwindedmind.com/?preview=YOUR_KEY
+        if (env.PREVIEW_KEY && previewParam && constantTimeEqual(previewParam, env.PREVIEW_KEY)) {
+          url.searchParams.delete('preview');
+          return new Response(null, {
+            status: 302,
+            headers: {
+              'Location': url.toString(),
+              'Set-Cookie': `${PREVIEW_COOKIE}=${encodeURIComponent(env.PREVIEW_KEY)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800`,
+              'Cache-Control': 'no-store'
+            }
+          });
+        }
+
+        const hasPreviewAccess =
+          Boolean(env.PREVIEW_KEY) &&
+          constantTimeEqual(getCookie(request, PREVIEW_COOKIE), env.PREVIEW_KEY);
+
+        if (!hasPreviewAccess) {
+          const isNotFound = siteMode === 'not_found';
+          return new Response(
+            isNotFound ? '404 Not Found' : 'Under construction.',
+            {
+              status: isNotFound ? 404 : 503,
+              headers: {
+                'Content-Type': 'text/plain; charset=utf-8',
+                'Cache-Control': 'no-store',
+                'X-Robots-Tag': 'noindex, nofollow'
+              }
+            }
+          );
+        }
+      }
+
+      if (url.pathname === '/api/library') {
+        if (request.method !== 'GET') {
+          return new Response('Not Found', { status: 404 });
+        }
+        return handlePublicLibrary(env);
+      }
+
       return env.ASSETS.fetch(request);
     }
 
     // Admin subdomain (admin.theunwindedmind.com)
+    if (url.pathname === '/api/library') {
+      if (request.method !== 'GET') {
+        return new Response('Not Found', { status: 404 });
+      }
+      return handlePublicLibrary(env);
+    }
+
     if (url.pathname === '/api/admin') {
       return handleAdminApi(request, env, url);
     }
